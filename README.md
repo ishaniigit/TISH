@@ -119,6 +119,31 @@ A retry with the same idempotency key **and the same body** returns the original
 - Treat non-2xx responses as failures and inspect the JSON `error` field.
 - This mock keeps balances and idempotency records in memory. Restarting it clears both. A production service needs durable, atomic idempotency storage and authenticated partner-key management.
 
+## Example output
+
+Run `python server.py` in one terminal and `python client.py` in another.
+
+A successful run produces output:
+
+```text
+1) Send the signed grant
+accepted: HTTP 201 {"grant_id":"...","user_id":"user-123","amount":10,"balance":10,"status":"accepted"}
+
+2) Change the body after signing (signature is now wrong)
+tampered: HTTP 401 {"error":"bad_signature"}
+
+3) Replay the original body with the same Idempotency-Key
+replay: HTTP 201 {"grant_id":"...","user_id":"user-123","amount":10,"balance":10,"status":"accepted"}
+
+4) Sign a different body but reuse that Idempotency-Key
+conflict: HTTP 409 {"error":"idempotency_conflict"}
+
+5) Read the balance
+balance: HTTP 200 {"user_id":"user-123","balance":10}
+```
+
+The replay returns the original grant response, including the same grant ID. The balance remains 10, confirming that the grant was not processed twice.
+
 ## Files
 
 - `server.py` — local HTTP mock with HMAC, timestamp and idempotency checks.
@@ -160,4 +185,8 @@ These are the questions I would expect after a partner starts integrating. Each 
 **Answer:** Fix the signing problem first. Check the secret, method, path, timestamp and exact body bytes. Then create a fresh timestamp and signature and retry using the same idempotency key and unchanged body. A changed body is not a safe retry.
 
 **Docs change:** Add a signing troubleshooting checklist and a copy-paste diagnostic example that prints the canonical message in escaped form, but never prints the secret or full signature in production logs.
+
+## Development and tool disclosure
+
+ChatGPT was used to assist with the initial drafting and review of the README documentation. The content was reviewed and refined to ensure clarity, accuracy, and alignment with the project requirements.
 
